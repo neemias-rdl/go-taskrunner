@@ -74,6 +74,7 @@ func runParallel(taskList []Task) {
 
 	// create channels
 	results := make(chan string, len(taskList))
+	errors := make(chan error, len(taskList))
 	jobs := make(chan Task, len(taskList))
 
 	// add channels to wait group
@@ -81,7 +82,7 @@ func runParallel(taskList []Task) {
 		waitGroup.Add(1)
 		go func(id int) {
 			defer waitGroup.Done()
-			worker.Worker(id, jobs, results)
+			worker.Worker(id, jobs, results, errors)
 		}(workerID)
 	}
 	// feed jobs to channel
@@ -93,10 +94,15 @@ func runParallel(taskList []Task) {
 	// wait for workers to finish
 	waitGroup.Wait()
 	close(results)
+	close(errors)
 
 	// print results
 	for result := range results {
 		fmt.Println(result)
+	}
+	// print errors
+	for err := range errors {
+		fmt.Printf("Error: %s\n", err)
 	}
 }
 
@@ -106,7 +112,10 @@ func runSequential(taskList []Task) {
 	for i, task := range taskList {
 		workerID := (i % workerCount) + 1
 		fmt.Printf("Worker %d started job %s\n", workerID, task.Name)
-		result := task.Execute(workerID)
+		result, err := task.Execute(workerID)
+		if err != nil {
+			fmt.Printf("Error: %s\n", err)
+		}
 		fmt.Printf("Worker %d finished job %s\n", workerID, task.Name)
 		fmt.Println(result)
 	}
