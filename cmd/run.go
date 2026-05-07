@@ -5,9 +5,14 @@ package cmd
 
 import (
 	"fmt"
+	"sync"
+	"taskrunner/tasks"
+	"taskrunner/worker"
 
 	"github.com/spf13/cobra"
 )
+
+type Task = tasks.Task
 
 // runCmd represents the run command
 var runCmd = &cobra.Command{
@@ -16,16 +21,87 @@ var runCmd = &cobra.Command{
 	Long: `
 A command that runs a predefined list of jobs defined inline, I.E. run task1 task2 task3.`,
 	Run: func(cmd *cobra.Command, args []string) {
+		parallel, err := cmd.Flags().GetBool("parallel")
+		if err != nil {
+			fmt.Printf("Error parsing flags: %s\n", err)
+			return
+		}
 
-		fmt.Println("run called")
+		if len(args) == 0 {
+			fmt.Println("Please provide at least one task to run")
+			return
+		}
+
+		// get tasks from args
+		taskList := []Task{}
+
+		for _, arg := range args {
+			task, err := tasks.GetTaskByName(arg)
+			if err != nil {
+				fmt.Printf("Error: %s\n", err)
+				return
+			}
+
+			taskList = append(taskList, task)
+		}
+
+		if parallel {
+			runParallel(taskList)
+		} else {
+			runSequential(taskList)
+		}
 	},
+}
+
+func runParallel(taskList []Task) {
+	// create wait group
+	waitGroup := sync.WaitGroup{}
+
+	workerCount := 3
+
+	// create channels
+	results := make(chan string, len(taskList))
+	jobs := make(chan Task, len(taskList))
+
+	// add channels to wait group
+	for workerID := 1; workerID <= workerCount; workerID++ {
+		waitGroup.Add(1)
+		go func(id int) {
+			defer waitGroup.Done()
+			worker.Worker(id, jobs, results)
+		}(workerID)
+	}
+	// feed jobs to channel
+	for _, task := range taskList {
+		jobs <- task
+	}
+	close(jobs)
+
+	// wait for workers to finish
+	waitGroup.Wait()
+	close(results)
+
+	// print results
+	for result := range results {
+		fmt.Println(result)
+	}
+}
+
+func runSequential(taskList []Task) {
+	workerCount := 3
+
+	for i, task := range taskList {
+		workerID := (i % workerCount) + 1
+		fmt.Printf("Worker %d started job %s\n", workerID, task.Name)
+		result := task.Execute(workerID)
+		fmt.Printf("Worker %d finished job %s\n", workerID, task.Name)
+		fmt.Println(result)
+	}
 }
 
 func init() {
 	rootCmd.AddCommand(runCmd)
-
-	// Here you will define your flags and configuration settings.
-
+	runCmd.Flags().BoolP("parallel", "p", false, "Run tasks in parallel")
 	// Cobra supports Persistent Flags which will work for this command
 	// and all subcommands, e.g.:
 	// runCmd.PersistentFlags().String("foo", "", "A help for foo")
