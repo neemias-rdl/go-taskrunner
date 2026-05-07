@@ -6,21 +6,31 @@ package cmd
 import (
 	"fmt"
 	"sync"
+	"taskrunner/helpers"
 	"taskrunner/tasks"
 	"taskrunner/worker"
+	"time"
 
 	"github.com/spf13/cobra"
 )
 
 type Task = tasks.Task
+type Stats = helpers.Stats
 
 // runCmd represents the run command
 var runCmd = &cobra.Command{
 	Use:   "run",
 	Short: "Runs a list of jobs defined inline",
 	Long: `
-A command that runs a predefined list of jobs defined inline, I.E. run task1 task2 task3.`,
+		A command that runs a predefined list of jobs defined inline, I.E. run task1 task2 task3.
+		Can run tasks in parrallel (--parallel) or concurrently
+	`,
 	Run: func(cmd *cobra.Command, args []string) {
+		startTime := time.Now()
+		stats := Stats{
+			StartTime: startTime,
+		}
+
 		parallel, err := cmd.Flags().GetBool("parallel")
 		if err != nil {
 			fmt.Printf("Error parsing flags: %s\n", err)
@@ -50,6 +60,9 @@ A command that runs a predefined list of jobs defined inline, I.E. run task1 tas
 		} else {
 			runSequential(taskList)
 		}
+
+		requestStats := stats.FormatStats()
+		fmt.Printf("%s", requestStats)
 	},
 }
 
