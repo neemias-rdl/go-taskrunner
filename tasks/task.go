@@ -1,6 +1,9 @@
 package tasks
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 type Task struct {
 	Name    string
@@ -25,18 +28,21 @@ func ExistingTasks() []Task {
 		{
 			Name: "task1",
 			Handler: func(workerID int) string {
+				time.Sleep(time.Second)
 				return fmt.Sprintf("Worker %d executed task1", workerID)
 			},
 		},
 		{
 			Name: "task2",
 			Handler: func(workerID int) string {
+				time.Sleep(time.Second)
 				return fmt.Sprintf("Worker %d executed task2", workerID)
 			},
 		},
 		{
 			Name: "task3",
 			Handler: func(workerID int) string {
+				time.Sleep(time.Second)
 				return fmt.Sprintf("Worker %d executed task3", workerID)
 			},
 		},
